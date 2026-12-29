@@ -1,0 +1,74 @@
+// Optional GMod-only operations. See Facepunch's development branch of
+// gmod-module-base, GarrysMod/Lua/{Interface,LuaBase,Types}.h (Win64).
+#include "gmod.ordh"
+
+namespace gmod {
+    enum GameType {
+        None = -1, Nil, Bool, LightUserData, Number, String, Table, Function, UserData, Thread,
+        Entity, Vector, Angle, PhysObj, Save, Restore, DamageInfo, EffectData, MoveData,
+        RecipientFilter, UserCmd, ScriptedVehicle, Material, Panel, Particle, ParticleEmitter,
+        Texture, UserMsg, ConVar, IMesh, Matrix, Sound, PixelVisHandle, DLight, Video, File,
+        Locomotion, Path, NavArea, SoundHandle, NavLadder, ParticleSystem, ProjectedTexture,
+        PhysCollide, SurfaceInfo
+    };
+
+    @layout("win64") struct Vector { float x; float y; float z; };
+    @layout("win64") struct Angle { float pitch; float yaw; float roll; };
+    @layout("win64") struct UserData { void* data; unsigned char type; };
+
+    namespace detail {
+        // The first argument is the C++ receiver. Slots used through lua_shared
+        // are skipped here. C++ references travel as pointers on Win64.
+        @layout("win64") struct VTable {
+            void* stackOps[19];
+            void(void*, int, int)* checkType;
+            void* valueOps[19];
+            bool(void*, int, int)* isType;
+            int(void*, int)* getType;
+            const char*(void*, int)* getTypeName;
+            void* miscOps[4];
+            const Angle*(void*, int)* getAngle;
+            const Vector*(void*, int)* getVector;
+            void(void*, const Angle*)* pushAngle;
+            void(void*, const Vector*)* pushVector;
+            void(void*, void*)* setState;
+            int(void*, const char*)* createMetaTable;
+            bool(void*, int)* pushMetaTable;
+            void(void*, void*, int)* pushUserType;
+            void(void*, int, void*)* setUserType;
+        };
+
+        @layout("win64") struct State {
+            unsigned char header[114];
+            void* base;
+        };
+    }
+
+    // Only construct this view from the current GMod callback's state.
+    // A plain LuaJIT state has no engine interface.
+    struct ILuaBase {
+        private:
+        void* base;
+        detail::VTable* ops;
+
+        public:
+        ILuaBase(void* state) {
+            base{((detail::State*)state)->base};
+            ops{*(detail::VTable**)base};
+            (*ops->setState)(base, state);
+        }
+
+        GameType GetType(int index) { return (GameType)(*ops->getType)(base, index); }
+        const char* GetTypeName(GameType type) { return (*ops->getTypeName)(base, (int)type); }
+        bool IsType(int index, GameType type) { return (*ops->isType)(base, index, (int)type); }
+        void CheckType(int index, GameType type) { (*ops->checkType)(base, index, (int)type); }
+        const Vector* GetVector(int index) { return (*ops->getVector)(base, index); }
+        const Angle* GetAngle(int index) { return (*ops->getAngle)(base, index); }
+        void PushVector(const Vector* value) { (*ops->pushVector)(base, value); }
+        void PushAngle(const Angle* value) { (*ops->pushAngle)(base, value); }
+        int CreateMetaTable(const char* name) { return (*ops->createMetaTable)(base, name); }
+        bool PushMetaTable(int type) { return (*ops->pushMetaTable)(base, type); }
+        void PushUserType(void* data, int type) { (*ops->pushUserType)(base, data, type); }
+        void SetUserType(int index, void* data) { (*ops->setUserType)(base, index, data); }
+    };
+}

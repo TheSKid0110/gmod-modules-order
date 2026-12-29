@@ -1,0 +1,93 @@
+#include "lua_shared.ordh"
+
+// These signatures only pass a pointer and return an int across the Win64 ABI.
+#define GMOD_MODULE_OPEN() @export extern int gmod13_open(void* state)
+#define GMOD_MODULE_CLOSE() @export extern int gmod13_close(void* state)
+#define LUA_FUNCTION(name) int name(void* state)
+
+namespace gmod {
+    enum Type { None = -1, Nil, Bool, LightUserData, Number, String, Table, Function, UserData, Thread };
+    enum Special { Global = -10002, Environment, Registry };
+
+    // Borrow the state for one call. This also works for coroutine callbacks.
+    struct Lua {
+        void* state;
+
+        int Top() { return api::lua_gettop(state); }
+        void SetTop(int index) { api::lua_settop(state, index); }
+        bool CheckStack(int extra) { return api::lua_checkstack(state, extra) != 0; }
+        void Push(int index) { api::lua_pushvalue(state, index); }
+        void Pop(int count) { SetTop(-count - 1); }
+        void Pop() { Pop(1); }
+        void Insert(int index) { api::lua_insert(state, index); }
+        void Remove(int index) { api::lua_remove(state, index); }
+        void Replace(int index) { api::lua_replace(state, index); }
+        bool Equal(int a, int b) { return api::lua_equal(state, a, b) != 0; }
+        bool RawEqual(int a, int b) { return api::lua_rawequal(state, a, b) != 0; }
+        void PushSpecial(Special table) { Push((int)table); }
+        int Upvalue(int n) { return (int)Special::Global - n; }
+
+        Type GetType(int index) { return (Type)api::lua_type(state, index); }
+        bool IsType(int index, Type type) { return GetType(index) == type; }
+        const char* GetTypeName(Type type) { return api::lua_typename(state, (int)type); }
+        const char* GetString(int index, unsigned long* length) {
+            return api::lua_tolstring(state, index, length);
+        }
+        const char* GetString(int index) { return GetString(index, nullptr); }
+        double GetNumber(int index) { return api::lua_tonumber(state, index); }
+        bool GetBool(int index) { return api::lua_toboolean(state, index) != 0; }
+        CFunc GetCFunction(int index) { return api::lua_tocfunction(state, index); }
+        void* GetUserdata(int index) { return api::lua_touserdata(state, index); }
+        unsigned long ObjLen(int index) { return api::lua_objlen(state, index); }
+
+        void PushNil() { api::lua_pushnil(state); }
+        void PushBool(bool value) { api::lua_pushboolean(state, (int)value); }
+        void PushNumber(double value) { api::lua_pushnumber(state, value); }
+        void PushString(const char* value) { api::lua_pushstring(state, value); }
+        void PushString(const char* data, unsigned long length) {
+            api::lua_pushlstring(state, data, length);
+        }
+        void PushCClosure(CFunc fn, int upvalues) { api::lua_pushcclosure(state, fn, upvalues); }
+        void PushCFunction(CFunc fn) { PushCClosure(fn, 0); }
+        void* NewUserdata(unsigned long size) { return api::lua_newuserdata(state, size); }
+
+        void CreateTable() { api::lua_createtable(state, 0, 0); }
+        void GetTable(int index) { api::lua_gettable(state, index); }
+        void SetTable(int index) { api::lua_settable(state, index); }
+        void GetField(int index, const char* key) { api::lua_getfield(state, index, key); }
+        void SetField(int index, const char* key) { api::lua_setfield(state, index, key); }
+        void GetGlobal(const char* key) { GetField((int)Special::Global, key); }
+        void SetGlobal(const char* key) { SetField((int)Special::Global, key); }
+        void RawGet(int index) { api::lua_rawget(state, index); }
+        void RawSet(int index) { api::lua_rawset(state, index); }
+        void RawGetI(int index, int key) { api::lua_rawgeti(state, index, key); }
+        void RawSetI(int index, int key) { api::lua_rawseti(state, index, key); }
+        bool Next(int index) { return api::lua_next(state, index) != 0; }
+        bool GetMetaTable(int index) { return api::lua_getmetatable(state, index) != 0; }
+        void SetMetaTable(int index) { api::lua_setmetatable(state, index); }
+        bool NewMetaTable(const char* name) { return api::luaL_newmetatable(state, name) != 0; }
+        // The table must be on top. Registration leaves it there.
+        void SetFunction(const char* key, CFunc fn) {
+            PushCFunction(fn);
+            SetField(-2, key);
+        }
+
+        int ReferenceCreate() { return api::luaL_ref(state, (int)Special::Registry); }
+        void ReferencePush(int ref) { RawGetI((int)Special::Registry, ref); }
+        void ReferenceFree(int ref) { api::luaL_unref(state, (int)Special::Registry, ref); }
+
+        void Call(int args, int results) { api::lua_call(state, args, results); }
+        int PCall(int args, int results, int handler) {
+            return api::lua_pcall(state, args, results, handler);
+        }
+        int PCall(int args, int results) { return PCall(args, results, 0); }
+        void CheckType(int index, Type type) { api::luaL_checktype(state, index, (int)type); }
+        double CheckNumber(int index) { return api::luaL_checknumber(state, index); }
+        const char* CheckString(int index) { return api::luaL_checklstring(state, index, nullptr); }
+        int ArgError(int index, const char* message) { return api::luaL_argerror(state, index, message); }
+        int ThrowError(const char* message) {
+            PushString(message);
+            return api::lua_error(state);
+        }
+    };
+}

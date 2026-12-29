@@ -1,0 +1,53 @@
+// Build from the repository root with Order 0.10.5 (Windows x64).
+// orderc -dll -I include -D GMOD_SERVER examples/orderdemo.ord -o gmsv_orderdemo_win64.dll
+// orderc -dll -I include -D GMOD_CLIENT examples/orderdemo.ord -o gmcl_orderdemo_win64.dll
+// Copy the DLL for your realm to garrysmod/lua/bin/ and run this in Lua.
+// require("orderdemo")
+// print(orderdemo.realm, orderdemo.add(20, 22))
+// print(orderdemo.echo("hello"))
+
+#include "gmod.ordh"
+
+#ifndef GMOD_MODULE_NAME
+#define GMOD_MODULE_NAME "orderdemo"
+#endif
+
+LUA_FUNCTION(Add) {
+    gmod::Lua lua{state};
+    double a = lua.CheckNumber(1);
+    double b = lua.CheckNumber(2);
+    lua.PushNumber(a + b);
+    return 1;
+}
+
+LUA_FUNCTION(Echo) {
+    gmod::Lua lua{state};
+    lua.CheckType(1, gmod::Type::String);
+    unsigned long length = 0;
+    const char* data = lua.GetString(1, &length);
+    lua.PushString(data, length);
+    lua.PushNumber((double)length);
+    return 2;
+}
+
+GMOD_MODULE_OPEN() {
+    gmod::Lua lua{state};
+    lua.CreateTable();
+    lua.SetFunction(&"add", &Add);
+    lua.SetFunction(&"echo", &Echo);
+#ifdef GMOD_SERVER
+    lua.PushString(&"server");
+#else
+    lua.PushString(&"client");
+#endif
+    lua.SetField(-2, &"realm");
+    lua.SetGlobal(&GMOD_MODULE_NAME);
+    return 0;
+}
+
+GMOD_MODULE_CLOSE() {
+    gmod::Lua lua{state};
+    lua.PushNil();
+    lua.SetGlobal(&GMOD_MODULE_NAME);
+    return 0;
+}
