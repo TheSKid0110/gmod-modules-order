@@ -1,0 +1,55 @@
+// Lua 5.1 ABI exported by Garry's Mod's Win64 lua_shared.dll.
+// Order's unsigned long is 64 bits, matching size_t on this target.
+namespace gmod {
+    typedef int(void*)* CFunc;
+    namespace api {
+        extern "lua_shared.dll" {
+            int lua_gettop(void* L);
+            void lua_settop(void* L, int index);
+            int lua_checkstack(void* L, int extra);
+            void lua_pushvalue(void* L, int index);
+            void lua_insert(void* L, int index);
+            void lua_remove(void* L, int index);
+            void lua_replace(void* L, int index);
+            int lua_equal(void* L, int a, int b);
+            int lua_rawequal(void* L, int a, int b);
+            int lua_type(void* L, int index);
+            const char* lua_typename(void* L, int type);
+            const char* lua_tolstring(void* L, int index, unsigned long* length);
+            double lua_tonumber(void* L, int index);
+            int lua_toboolean(void* L, int index);
+            CFunc lua_tocfunction(void* L, int index);
+            void* lua_touserdata(void* L, int index);
+            unsigned long lua_objlen(void* L, int index);
+            void lua_pushnil(void* L);
+            void lua_pushboolean(void* L, int value);
+            void lua_pushnumber(void* L, double value);
+            void lua_pushstring(void* L, const char* text);
+            void lua_pushlstring(void* L, const char* data, unsigned long length);
+            void lua_pushcclosure(void* L, CFunc callback, int upvalues);
+            void* lua_newuserdata(void* L, unsigned long size);
+            void lua_createtable(void* L, int arraySize, int fields);
+            void lua_gettable(void* L, int index);
+            void lua_settable(void* L, int index);
+            void lua_getfield(void* L, int index, const char* key);
+            void lua_setfield(void* L, int index, const char* key);
+            void lua_rawget(void* L, int index);
+            void lua_rawset(void* L, int index);
+            void lua_rawgeti(void* L, int index, int key);
+            void lua_rawseti(void* L, int index, int key);
+            int lua_next(void* L, int index);
+            int lua_getmetatable(void* L, int index);
+            int lua_setmetatable(void* L, int index);
+            int luaL_newmetatable(void* L, const char* name);
+            int luaL_ref(void* L, int index);
+            void luaL_unref(void* L, int index, int ref);
+            void lua_call(void* L, int args, int results);
+            int lua_pcall(void* L, int args, int results, int handler);
+            void luaL_checktype(void* L, int index, int type);
+            double luaL_checknumber(void* L, int index);
+            const char* luaL_checklstring(void* L, int index, unsigned long* length);
+            int luaL_argerror(void* L, int index, const char* message);
+            int lua_error(void* L);
+        }
+    }
+}
